@@ -4,7 +4,10 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 
 // ============================================================================
@@ -31,15 +34,18 @@ object PermisosBluetooth {
 // onResultado(true/false). La usa PantallaPanel antes de "Conectar".
 @Composable
 fun rememberPedirPermisosBluetooth(onResultado: (Boolean) -> Unit): () -> Unit {
-    // TODO PARTE 1:
-    //  val context = LocalContext.current
-    //  val launcher = rememberLauncherForActivityResult(
-    //      ActivityResultContracts.RequestMultiplePermissions()
-    //  ) { resultado -> onResultado(resultado.values.all { it }) }
-    //  return { if (PermisosBluetooth.concedidos(context)) onResultado(true)
-    //           else launcher.launch(PermisosBluetooth.requeridos()) }
-    //
-    //  Flujo de permiso denegado: el panel muestra un mensaje que explica por qué
-    //  se necesita y un botón para reintentar (o abrir Ajustes).
-    return { onResultado(true) }   // TEMPORAL: simula permiso concedido. QUITAR.
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { resultado ->
+        onResultado(resultado.values.isNotEmpty() && resultado.values.all { it })
+    }
+
+    return {
+        if (PermisosBluetooth.concedidos(context)) {
+            onResultado(true)
+        } else {
+            launcher.launch(PermisosBluetooth.requeridos())
+        }
+    }
 }
