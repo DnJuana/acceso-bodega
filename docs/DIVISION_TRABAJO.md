@@ -9,8 +9,8 @@ Cada parte tiene **código propio** (para poder explicarlo y modificarlo en vivo
 | 1 | Jhon |Login, contraseñas con SHA-256, permisos Bluetooth y estructura | 1, 5, 8 | 14 |
 | 2 | Felipe |CRUD de Usuario autorizado y persistencia | 2, 3, 6 (+ entrega, ind. 20) | 11 (+2) |
 | 3 | - |Protocolo, interfaz Conexion / Simulador y sketch .ino | 4, 12, 14 | 15 |
-| 4 | - |Control de acceso por tarjeta (TAG con hash) y bitácora | 7, 9, 10 | 14 |
-| 5 | - |Panel de la bodega, API de clima y flujo completo de la demo | 11, 13, 15 | 16 |
+| 4 | Marc Lorens |Control de acceso por tarjeta (TAG con hash) y bitácora | 7, 9, 10 | 14 |
+| 5 | Yerko |Panel de la bodega, API de clima y flujo completo de la demo | 11, 13, 15 | 16 |
 
 La Parte B (presentación, demo, preguntas individuales, trabajo en equipo) es de todos: cada integrante presenta su parte (~2 minutos cada uno en los 10 minutos).
 
