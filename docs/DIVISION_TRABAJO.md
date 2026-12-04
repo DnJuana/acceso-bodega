@@ -4,13 +4,13 @@ Propuesta para el Grupo 3 · Caso 4 "Acceso a Bodega". Las partes no tienen nomb
 
 Cada parte tiene **código propio** (para poder explicarlo y modificarlo en vivo en la pregunta individual), sus **indicadores de la rúbrica** y una **sección del informe** o tarea de entrega. Los puntos son de la Parte A (70 pts en total) y son aproximados.
 
-| Parte | Tema | Indicadores | Pts aprox. |
-|---|---|---|---|
-| 1 | Login, contraseñas con SHA-256, permisos Bluetooth y estructura | 1, 5, 8 | 14 |
-| 2 | CRUD de Usuario autorizado y persistencia | 2, 3, 6 (+ entrega, ind. 20) | 11 (+2) |
-| 3 | Protocolo, interfaz Conexion / Simulador y sketch .ino | 4, 12, 14 | 15 |
-| 4 | Control de acceso por tarjeta (TAG con hash) y bitácora | 7, 9, 10 | 14 |
-| 5 | Panel de la bodega, API de clima y flujo completo de la demo | 11, 13, 15 | 16 |
+| Parte |Encargado | Tema | Indicadores | Pts aprox. |
+|---|---|---|---|---|
+| 1 | Jhon |Login, contraseñas con SHA-256, permisos Bluetooth y estructura | 1, 5, 8 | 14 |
+| 2 | Felipe |CRUD de Usuario autorizado y persistencia | 2, 3, 6 (+ entrega, ind. 20) | 11 (+2) |
+| 3 | - |Protocolo, interfaz Conexion / Simulador y sketch .ino | 4, 12, 14 | 15 |
+| 4 | - |Control de acceso por tarjeta (TAG con hash) y bitácora | 7, 9, 10 | 14 |
+| 5 | - |Panel de la bodega, API de clima y flujo completo de la demo | 11, 13, 15 | 16 |
 
 La Parte B (presentación, demo, preguntas individuales, trabajo en equipo) es de todos: cada integrante presenta su parte (~2 minutos cada uno en los 10 minutos).
 
