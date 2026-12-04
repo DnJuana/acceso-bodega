@@ -69,14 +69,19 @@ fun PantallaLogin(onLoginOk: () -> Unit) {
 
         Button(
             onClick = {
-                // TODO PARTE 1: validar campos vacíos antes de comparar
-                if (Cuentas.validar(usuario.trim(), clave)) {
+                val userLimpio = usuario.trim()
+                if (userLimpio.isEmpty() || clave.isEmpty()) {
+                    error = "Ingresa usuario y contraseña"
+                    return@Button
+                }
+
+                if (Cuentas.validar(userLimpio, clave)) {
                     error = ""
-                    Bitacora.registrar(context, "LOGIN OK | ${usuario.trim()}")
+                    Bitacora.registrar(context, "LOGIN OK | $userLimpio")
                     onLoginOk()
                 } else {
                     error = "Usuario o contraseña incorrectos"
-                    Bitacora.registrar(context, "LOGIN FALLIDO | ${usuario.trim()}")
+                    Bitacora.registrar(context, "LOGIN FALLIDO | $userLimpio")
                 }
             },
             modifier = Modifier.fillMaxWidth()
