@@ -29,8 +29,7 @@ import androidx.compose.ui.unit.dp
 
 // ============================================================================
 // PARTE 4 · Pantalla de bitácora
-// Rúbrica: indicador 10 (bitácora con fecha y hora, guardada y visible en la app)
-// La bitácora en sí está en Seguridad.kt (objeto Bitacora, del kit).
+//
 // ============================================================================
 @Composable
 fun PantallaBitacora(onVolver: () -> Unit) {
