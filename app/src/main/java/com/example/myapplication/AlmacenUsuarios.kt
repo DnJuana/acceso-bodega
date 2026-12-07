@@ -24,15 +24,19 @@ object AlmacenUsuarios {
     }
 
     // Cada usuario es una línea: id|nombre|rol|tagHash
-    fun aTexto(lista: List<UsuarioAutorizado>): String {
-        // TODO PARTE 2: convertir la lista a texto (ver Almacen.kt de la clase)
-        return ""
-    }
+    fun aTexto(lista: List<UsuarioAutorizado>): String =
+        lista.joinToString("\n") { u ->
+            "${u.id}|${limpiar(u.nombre)}|${limpiar(u.rol)}|${u.tagHash}"
+        }
 
     fun deTexto(texto: String): List<UsuarioAutorizado> {
-        // TODO PARTE 2: convertir el texto guardado de vuelta a la lista.
-        //  Cuidar líneas mal formadas para que la app no se caiga.
-        return emptyList()
+        if (texto.isBlank()) return emptyList()
+        return texto.split("\n").mapNotNull { linea ->
+            val p = linea.split("|")
+            if (p.size < 4) return@mapNotNull null
+            val id = p[0].toIntOrNull() ?: return@mapNotNull null
+            UsuarioAutorizado(id, p[1], p[2], p[3])
+        }
     }
 
     // El separador | y los saltos de línea no pueden ir dentro de los datos
