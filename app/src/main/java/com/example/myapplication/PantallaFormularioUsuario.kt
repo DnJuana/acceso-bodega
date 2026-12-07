@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.Alignment
 
 // ============================================================================
 // PARTE 2 · Formulario Crear / Editar usuario autorizado
@@ -30,6 +32,8 @@ import androidx.compose.ui.unit.dp
 // Devuelve el código de tarjeta EN CLARO a MainActivity, que lo convierte en hash
 // con ControlAcceso.hashTag(...) antes de guardarlo. Aquí nunca se guarda.
 // ============================================================================
+val ROLES = listOf("Administrador", "Bodeguero", "Visita")
+
 @Composable
 fun PantallaFormularioUsuario(
     usuario: UsuarioAutorizado?,
@@ -58,12 +62,13 @@ fun PantallaFormularioUsuario(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        // TODO PARTE 2: cambiar por opciones fijas (ej: Administrador, Bodeguero, Visita)
-        OutlinedTextField(
-            value = rol, onValueChange = { rol = it },
-            label = { Text("Rol") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Text("Rol")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ROLES.forEach { opcion ->
+                RadioButton(selected = rol == opcion, onClick = { rol = opcion })
+                Text(opcion)
+            }
+        }
         Spacer(modifier = Modifier.height(12.dp))
 
         OutlinedTextField(
