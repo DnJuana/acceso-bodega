@@ -76,6 +76,7 @@ fun AppBodega() {
         )
         "form" -> PantallaFormularioUsuario(
             usuario = editando,
+            tagsUsados = usuarios.filter { it.id != editando?.id }.map { it.tagHash },
             onGuardar = { nombre, rol, codigoTarjeta ->
                 val actual = editando
                 if (actual == null) {

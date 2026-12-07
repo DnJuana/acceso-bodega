@@ -18,6 +18,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 // ============================================================================
 // PARTE 2 · Lista de usuarios autorizados (Ver y Eliminar del CRUD)
@@ -31,6 +36,7 @@ fun PantallaListaUsuarios(
     onEliminar: (UsuarioAutorizado) -> Unit,
     onVolver: () -> Unit
 ) {
+    var aEliminar by remember { mutableStateOf<UsuarioAutorizado?>(null) }
     Scaffold(
         floatingActionButton = {
             FloatingActionButton(onClick = onNuevo) {
@@ -53,11 +59,24 @@ fun PantallaListaUsuarios(
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(usuarios) { u ->
-                        TarjetaUsuario(u, onEditar = { onEditar(u) }, onEliminar = { onEliminar(u) })
+                        TarjetaUsuario(u, onEditar = { onEditar(u) }, onEliminar = { aEliminar = u })
                     }
                 }
             }
         }
+    }
+    aEliminar?.let { u ->
+        AlertDialog(
+            onDismissRequest = { aEliminar = null },
+            title = { Text("Eliminar usuario") },
+            text = { Text("¿Seguro que quieres eliminar a ${u.nombre}? Su tarjeta dejará de abrir la bodega.") },
+            confirmButton = {
+                TextButton(onClick = { onEliminar(u); aEliminar = null }) { Text("Eliminar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { aEliminar = null }) { Text("Cancelar") }
+            }
+        )
     }
 }
 
@@ -74,7 +93,6 @@ fun TarjetaUsuario(u: UsuarioAutorizado, onEditar: () -> Unit, onEliminar: () ->
                 Text("${u.rol} · tarjeta ${u.tagHash.take(8)}…")
             }
             TextButton(onClick = onEditar) { Text("Editar") }
-            // TODO PARTE 2: pedir confirmación antes de eliminar (AlertDialog)
             TextButton(onClick = onEliminar) { Text("Eliminar") }
         }
     }

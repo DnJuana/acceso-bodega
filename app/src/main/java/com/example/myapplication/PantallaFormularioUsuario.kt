@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.Alignment
 
 // ============================================================================
 // PARTE 2 · Formulario Crear / Editar usuario autorizado
@@ -30,9 +32,12 @@ import androidx.compose.ui.unit.dp
 // Devuelve el código de tarjeta EN CLARO a MainActivity, que lo convierte en hash
 // con ControlAcceso.hashTag(...) antes de guardarlo. Aquí nunca se guarda.
 // ============================================================================
+val ROLES = listOf("Administrador", "Bodeguero", "Visita")
+
 @Composable
 fun PantallaFormularioUsuario(
     usuario: UsuarioAutorizado?,
+    tagsUsados: List<String>,
     onGuardar: (nombre: String, rol: String, codigoTarjeta: String) -> Unit,
     onCancelar: () -> Unit
 ) {
@@ -58,12 +63,13 @@ fun PantallaFormularioUsuario(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        // TODO PARTE 2: cambiar por opciones fijas (ej: Administrador, Bodeguero, Visita)
-        OutlinedTextField(
-            value = rol, onValueChange = { rol = it },
-            label = { Text("Rol") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Text("Rol")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ROLES.forEach { opcion ->
+                RadioButton(selected = rol == opcion, onClick = { rol = opcion })
+                Text(opcion)
+            }
+        }
         Spacer(modifier = Modifier.height(12.dp))
 
         OutlinedTextField(
@@ -83,15 +89,18 @@ fun PantallaFormularioUsuario(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onCancelar) { Text("Cancelar") }
             Button(onClick = {
-                // TODO PARTE 2: validación completa
-                //  - nombre y rol obligatorios
-                //  - código obligatorio al crear; formato acordado (ej: 8 caracteres hex)
-                //  - (opcional) no permitir una tarjeta que ya tenga otro usuario
-                if (nombre.isBlank() || rol.isBlank() || (esNuevo && codigo.isBlank())) {
-                    error = "Completa todos los campos"
-                } else {
-                    onGuardar(nombre.trim(), rol.trim(), codigo.trim())
+                val cod = codigo.trim().uppercase()
+                error = when {
+                    nombre.isBlank() -> "El nombre es obligatorio"
+                    rol.isBlank() -> "Elige un rol"
+                    esNuevo && cod.isEmpty() -> "El código de tarjeta es obligatorio"
+                    cod.isNotEmpty() && !cod.matches(Regex("[0-9A-F]{8}")) ->
+                        "La tarjeta debe tener 8 caracteres (0-9, A-F)"
+                    cod.isNotEmpty() && ControlAcceso.hashTag(cod) in tagsUsados ->
+                        "Esa tarjeta ya pertenece a otro usuario"
+                    else -> ""
                 }
+                if (error.isEmpty()) onGuardar(nombre.trim(), rol, cod)
             }) { Text("Guardar") }
         }
     }
