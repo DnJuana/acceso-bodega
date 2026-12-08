@@ -1,5 +1,8 @@
 package com.example.myapplication
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -108,11 +111,47 @@ fun PantallaPanel(
         // --- Conexión ---
         Text(if (conectado) "Lector: conectado" else "Lector: desconectado")
         if (permisoDenegado) {
-            // TODO PARTE 1: mejorar el flujo de permiso denegado (explicar y reintentar/Ajustes)
-            Text(
-                "Sin permiso de Bluetooth no se puede conectar al lector. Concede el permiso para continuar.",
-                color = Color(0xFFC62828)
-            )
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = "Sin permiso de Bluetooth no se puede conectar al lector",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color(0xFFC62828)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Necesitamos permiso de Bluetooth para comunicarse con el lector de tarjetas y controlar la cerradura de la bodega. Si ya no aparece la ventana del sistema, actívalo en Ajustes.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { pedirPermisos() },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Reintentar")
+                        }
+                        Button(
+                            onClick = {
+                                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.fromParts("package", context.packageName, null)
+                                }
+                                context.startActivity(intent)
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Abrir Ajustes")
+                        }
+                    }
+                }
+            }
         }
         Button(
             onClick = { pedirPermisos() },
