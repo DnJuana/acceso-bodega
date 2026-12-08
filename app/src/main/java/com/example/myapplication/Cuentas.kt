@@ -8,7 +8,7 @@ package com.example.myapplication
 object Cuentas {
     private const val USUARIO_ADMIN = "admin"
 
-    // Hash SHA-256 de "1234" (nunca guardar la clave en texto plano)
+    // Hash SHA-256 (64 caracteres hexadecimales); nunca escribir la clave en texto plano
     private const val HASH_ADMIN = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"
 
     fun validar(usuario: String, clave: String): Boolean {
