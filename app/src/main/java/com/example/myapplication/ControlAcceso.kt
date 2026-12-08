@@ -10,28 +10,33 @@ import android.content.Context
 // ============================================================================
 object ControlAcceso {
 
-    // Convierte el código de una tarjeta en el hash que se guarda.
-    // Se usa al crear/editar un usuario (Parte 2) y al verificar una lectura.
+    // Normaliza con trim() y mayúsculas antes de hashear para que "tag-001" y " TAG-001 " den el mismo hash.
     fun hashTag(codigo: String): String {
-        // TODO PARTE 4: normalizar (trim + mayúsculas) y devolver sha256(...).
-        //  Nunca devolver ni guardar el código en claro.
-        return codigo
+        val limpio = codigo.trim().uppercase()
+        return sha256(limpio)
     }
 
-    // Busca al usuario dueño de la tarjeta leída. null = tarjeta NO autorizada.
+    // Busca al usuario dueño de la tarjeta leída comparando hashes. Si no coincide, devuelve null.
     fun buscarUsuario(tagLeido: String, usuarios: List<UsuarioAutorizado>): UsuarioAutorizado? {
-        // TODO PARTE 4: comparar hashTag(tagLeido) con el tagHash de cada usuario.
-        return null
+        val limpio = tagLeido.trim()
+        if (limpio.isEmpty()) return null
+        val hashLeido = hashTag(limpio)
+        return usuarios.firstOrNull { it.tagHash.equals(hashLeido, ignoreCase = true) }
     }
 
     // Registra en la bitácora un acceso permitido.
     fun registrarAcceso(context: Context, usuario: UsuarioAutorizado) {
-        // TODO PARTE 4: Bitacora.registrar(context, "ACCESO OK | ${usuario.nombre} (${usuario.rol})")
+        Bitacora.registrar(context, "ACCESO OK | ${usuario.nombre} (${usuario.rol})")
     }
 
-    // Registra en la bitácora un intento rechazado.
+    // Registra en la bitácora un intento rechazado enmascarando el TAG para no exponerlo completo.
     fun registrarRechazo(context: Context, tagLeido: String) {
-        // TODO PARTE 4: Bitacora.registrar(...). Pensar: ¿conviene guardar el TAG
-        //  completo o solo una parte (ej: "****C3D4")? Es pregunta típica de defensa.
+        val limpio = tagLeido.trim().uppercase()
+        val tagOculto = when {
+            limpio.isEmpty() -> "VACIO"
+            limpio.length <= 4 -> "****$limpio"
+            else -> "****${limpio.takeLast(4)}"
+        }
+        Bitacora.registrar(context, "ACCESO RECHAZADO | TAG $tagOculto")
     }
 }
