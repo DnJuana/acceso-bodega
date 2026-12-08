@@ -14,12 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import com.example.myapplication.weather.WeatherViewModel
 
-// ============================================================================
-// PARTE 1 · Estructura y navegación entre pantallas
-// Rúbrica: indicador 1 (proyecto organizado en archivos por pantalla)
-// Pantallas: login -> panel (bodega) -> usuarios -> formulario, y bitácora.
-// ============================================================================
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,11 +34,16 @@ fun AppBodega() {
     val context = LocalContext.current
     var pantalla by remember { mutableStateOf("login") }
 
-    // Una sola conexión para toda la app. Las pantallas solo ven "Conexion".
-    // Para usar hardware real bastaría cambiar esta línea por BluetoothConexion().
     val conexion: Conexion = remember { SimuladorConexion() }
+    val weatherViewModel = remember { WeatherViewModel() }
 
-    // Lista de usuarios autorizados (CRUD, Parte 2)
+    val eventosBitacora = remember(pantalla) {
+        Bitacora.leer(context)
+    }
+    val accesosHoyCount = remember(eventosBitacora) {
+        eventosBitacora.size.toString()
+    }
+
     val usuarios = remember {
         mutableStateListOf<UsuarioAutorizado>().apply { addAll(AlmacenUsuarios.cargar(context)) }
     }
@@ -51,7 +52,19 @@ fun AppBodega() {
 
     when (pantalla) {
         "login" -> PantallaLogin(
-            onLoginOk = { pantalla = "panel" }
+            onLoginOk = { pantalla = "dashboard" }
+        )
+        "dashboard" -> WarehouseDashboardScreen(
+            weatherViewModel = weatherViewModel,
+            accesosHoy = accesosHoyCount,
+            usuariosActivos = usuarios.size.toString(),
+            onNavigateToPanel = { pantalla = "panel" },
+            onNavigateToBitacora = { pantalla = "bitacora" },
+            onNavigateToUsuarios = { pantalla = "usuarios" },
+            onNavigateToLogin = {
+                conexion.cerrar()
+                pantalla = "login"
+            }
         )
         "panel" -> PantallaPanel(
             conexion = conexion,
@@ -72,7 +85,7 @@ fun AppBodega() {
                 AlmacenUsuarios.guardar(context, usuarios)
                 Bitacora.registrar(context, "USUARIO ELIMINADO | ${it.nombre}")
             },
-            onVolver = { pantalla = "panel" }
+            onVolver = { pantalla = "dashboard" }
         )
         "form" -> PantallaFormularioUsuario(
             usuario = editando,
@@ -86,7 +99,6 @@ fun AppBodega() {
                     siguienteId++
                     Bitacora.registrar(context, "USUARIO CREADO | $nombre")
                 } else {
-                    // Si el código viene vacío al editar, se mantiene la tarjeta actual
                     val nuevoHash =
                         if (codigoTarjeta.isBlank()) actual.tagHash else ControlAcceso.hashTag(codigoTarjeta)
                     val i = usuarios.indexOfFirst { it.id == actual.id }
@@ -99,7 +111,7 @@ fun AppBodega() {
             onCancelar = { pantalla = "usuarios" }
         )
         "bitacora" -> PantallaBitacora(
-            onVolver = { pantalla = "panel" }
+            onVolver = { pantalla = "dashboard" }
         )
     }
 }
