@@ -21,6 +21,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,32 +32,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.weather.WeatherViewModel
 
-// ============================================================================
-// PARTE 5 · Panel de la bodega (pantalla principal después del login)
-// Rúbrica: indicador 11 (temperatura de Santiago junto al estado de la puerta),
-//          indicador 13 (mostrar errores de mensajes inválidos) e
-//          indicador 15 (flujo completo de la demo):
-//   login -> conectar -> leer TAG -> verificar usuario -> abrir puerta -> ACK -> registro
-// Esta pantalla solo usa la interfaz Conexion (nunca SimuladorConexion).
-// ============================================================================
 @Composable
 fun PantallaPanel(
     conexion: Conexion,
+    weatherViewModel: WeatherViewModel,
     usuarios: List<UsuarioAutorizado>,
     onUsuarios: () -> Unit,
     onBitacora: () -> Unit,
     onSalir: () -> Unit
 ) {
     val context = LocalContext.current
+    val weatherState by weatherViewModel.uiState.collectAsState()
+
     var conectado by remember { mutableStateOf(false) }
     var permisoDenegado by remember { mutableStateOf(false) }
     var estadoPuerta by remember { mutableStateOf("CERRADA") }
-    var temperatura by remember { mutableStateOf<Double?>(null) }
-    var climaFallo by remember { mutableStateOf(false) }
-    var resultado by remember { mutableStateOf("") }   // último resultado o error
+    var resultado by remember { mutableStateOf("") }
 
-    // Permisos de Bluetooth (Parte 1). Se piden al presionar "Conectar".
     val pedirPermisos = rememberPedirPermisosBluetooth { concedido ->
         if (concedido) {
             permisoDenegado = false
@@ -68,9 +63,9 @@ fun PantallaPanel(
         }
     }
 
-    // TODO PARTE 5: consultar la temperatura al abrir el panel, por ejemplo:
-    //  LaunchedEffect(Unit) { ApiClima.temperatura { t -> temperatura = t; climaFallo = (t == null) } }
-    //  y dejar el botón "Actualizar" para reintentar. Probar con y sin internet.
+    LaunchedEffect(Unit) {
+        weatherViewModel.fetchWeather()
+    }
 
     Column(
         modifier = Modifier
@@ -96,14 +91,15 @@ fun PantallaPanel(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     when {
-                        temperatura != null -> "Santiago: $temperatura °C"
-                        climaFallo -> "Clima no disponible (sin internet o tiempo agotado)"
+                        weatherState.isLoading -> "Santiago: consultando temperatura..."
+                        weatherState.errorMessage != null -> "Clima no disponible (${weatherState.errorMessage})"
+                        weatherState.temperature.isNotBlank() -> "Santiago: ${weatherState.temperature}"
                         else -> "Santiago: sin datos"
                     }
                 )
-                TextButton(onClick = {
-                    // TODO PARTE 5: ApiClima.temperatura { ... } y manejar el null
-                }) { Text("Actualizar clima") }
+                TextButton(onClick = { weatherViewModel.fetchWeather() }) {
+                    Text("Actualizar clima")
+                }
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
@@ -160,41 +156,77 @@ fun PantallaPanel(
         ) { Text("Conectar") }
         Spacer(modifier = Modifier.height(8.dp))
 
-        // --- Flujo principal (indicadores 13 y 15) ---
+        // --- Leer tarjeta (indicadores 13 y 15) ---
         Button(
             onClick = {
-                // TODO PARTE 5: flujo completo
-                //  1. conexion.enviar(MensajesBodega.pedirTag())
-                //  2. val r = conexion.recibir(); val campos = r?.let { Protocolo.leer(it) }
-                //  3. Si campos == null -> descartar, mostrar "Mensaje inválido: $r" y registrar
-                //  4. Si es DAT,TAG,<codigo> -> val u = ControlAcceso.buscarUsuario(codigo, usuarios)
-                //  5. u == null -> ControlAcceso.registrarRechazo(context, codigo); mostrar rechazo
-                //  6. u != null -> enviar MensajesBodega.abrirPuerta(), leer respuesta,
-                //     solo si llega ACK,PUERTA,OPEN -> estadoPuerta = "ABIERTA" y
-                //     ControlAcceso.registrarAcceso(context, u)
-                resultado = "TODO PARTE 5: leer tarjeta (${usuarios.size} usuarios cargados)"
+                conexion.enviar(MensajesBodega.pedirTag())
+                val respuesta = conexion.recibir()
+                val campos = respuesta?.let { Protocolo.leer(it) }
+
+                if (campos == null) {
+                    val msg = "Mensaje inválido: $respuesta"
+                    resultado = msg
+                    Bitacora.registrar(context, "ERROR_TRAMA | $msg")
+                    return@Button
+                }
+
+                if (campos.size >= 3 && campos[0] == "DAT" && campos[1] == "TAG") {
+                    val codigo = campos[2]
+                    val usuario = ControlAcceso.buscarUsuario(codigo, usuarios)
+                    if (usuario == null) {
+                        ControlAcceso.registrarRechazo(context, codigo)
+                        resultado = "Acceso rechazado para TAG: $codigo"
+                    } else {
+                        conexion.enviar(MensajesBodega.abrirPuerta())
+                        val ack = conexion.recibir()
+                        if (ack != null && ack.contains("ACK,PUERTA,OPEN")) {
+                            estadoPuerta = "ABIERTA"
+                            ControlAcceso.registrarAcceso(context, usuario)
+                            resultado = "Puerta ABIERTA — Acceso autorizado: ${usuario.nombre}"
+                        } else {
+                            val err = "Sin confirmación de apertura: $ack"
+                            resultado = err
+                            Bitacora.registrar(context, "ERROR_PUERTA | $err")
+                        }
+                    }
+                } else {
+                    val msg = "Trama inesperada al leer TAG: $respuesta"
+                    resultado = msg
+                    Bitacora.registrar(context, "ERROR_TRAMA | $msg")
+                }
             },
             enabled = conectado,
             modifier = Modifier.fillMaxWidth()
         ) { Text("Leer tarjeta") }
         Spacer(modifier = Modifier.height(8.dp))
 
+        // --- Cerrar puerta ---
         OutlinedButton(
             onClick = {
-                // TODO PARTE 5: enviar MensajesBodega.cerrarPuerta(), esperar ACK,PUERTA,CLOSE,
-                //  actualizar estadoPuerta y registrar en la bitácora
-                resultado = "TODO PARTE 5: cerrar puerta"
+                conexion.enviar(MensajesBodega.cerrarPuerta())
+                val ack = conexion.recibir()
+                if (ack != null && ack.contains("ACK,PUERTA,CLOSE")) {
+                    estadoPuerta = "CERRADA"
+                    resultado = "Puerta CERRADA"
+                    Bitacora.registrar(context, "PUERTA | CERRADA ($ack)")
+                } else {
+                    val err = "Error al cerrar puerta: $ack"
+                    resultado = err
+                    Bitacora.registrar(context, "PUERTA | $err")
+                }
             },
             enabled = conectado,
             modifier = Modifier.fillMaxWidth()
         ) { Text("Cerrar puerta") }
         Spacer(modifier = Modifier.height(8.dp))
 
+        // --- Probar mensaje corrupto (indicador 13) ---
         OutlinedButton(
             onClick = {
-                // TODO PARTE 5: demo del indicador 13. Enviar MensajesBodega.corrupto(),
-                //  el simulador responde ERR,CHK -> mostrar el error y registrarlo
-                resultado = "TODO PARTE 5: enviar mensaje corrupto"
+                conexion.enviar(MensajesBodega.corrupto())
+                val resp = conexion.recibir() ?: "Sin respuesta"
+                resultado = "Respuesta mensaje corrupto: $resp"
+                Bitacora.registrar(context, "MENSAJE_CORRUPTO | $resp")
             },
             enabled = conectado,
             modifier = Modifier.fillMaxWidth()
