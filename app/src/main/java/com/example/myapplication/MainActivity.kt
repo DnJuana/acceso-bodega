@@ -15,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.weather.WeatherViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,7 +44,10 @@ fun AppBodega() {
         Bitacora.leer(context)
     }
     val accesosHoyCount = remember(eventosBitacora) {
-        eventosBitacora.size.toString()
+        val hoy = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).format(Date())
+        eventosBitacora.count { evento ->
+            evento.contains("ACCESO OK") && evento.contains(hoy)
+        }.toString()
     }
 
     val usuarios = remember {
@@ -68,6 +74,7 @@ fun AppBodega() {
         )
         "panel" -> PantallaPanel(
             conexion = conexion,
+            weatherViewModel = weatherViewModel,
             usuarios = usuarios,
             onUsuarios = { pantalla = "usuarios" },
             onBitacora = { pantalla = "bitacora" },

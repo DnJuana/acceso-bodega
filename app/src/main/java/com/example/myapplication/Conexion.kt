@@ -1,71 +1,124 @@
 package com.example.myapplication
 
-// ============================================================================
-// PARTE 3 · Conexión y protocolo
-// Rúbrica: indicador 4 (interfaz Conexion + simulador) e indicador 12 (protocolo)
-// Archivo base: kit de la evaluación. Lo que está marcado con TODO es del Caso 4.
-// ============================================================================
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.example.myapplication.ui.theme.MyApplicationTheme
+import com.example.myapplication.weather.WeatherViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-// Contrato que usan las pantallas. No saben si detrás hay un simulador o Bluetooth real.
-// IMPORTANTE: las pantallas solo deben conocer "Conexion", nunca "SimuladorConexion".
-interface Conexion {
-    fun conectar(): Boolean
-    fun enviar(mensaje: String)
-    fun recibir(): String?      // null si no hay mensajes pendientes
-    fun cerrar()
-}
-
-// Simula al microcontrolador de la bodega (lector de tarjetas + cerradura).
-// Responde con el mismo protocolo que el sketch .ino.
-class SimuladorConexion : Conexion {
-    private var conectado = false
-    private val cola = ArrayDeque<String>()
-
-    // Tarjetas que el "lector" puede simular. Una autorizada y otras no.
-    // TODO PARTE 3: ajustar estos códigos con el grupo (deben coincidir con los
-    //  que se registren en el CRUD para la demo) y con los del sketch .ino.
-    private val tarjetasDePrueba = listOf("A1B2C3D4", "CAFE1234", "DEADBEEF")
-
-    override fun conectar(): Boolean {
-        conectado = true
-        return true
-    }
-
-    override fun enviar(mensaje: String) {
-        if (!conectado) return
-        val campos = Protocolo.leer(mensaje)
-        if (campos == null) {
-            cola.add(Protocolo.armar("ERR", "CHK"))
-            return
-        }
-        when {
-            // TODO PARTE 3: aceptar SOLO las órdenes de la puerta:
-            //   $CMD,PUERTA,OPEN*59  -> responder $ACK,PUERTA,OPEN*5A
-            //   $CMD,PUERTA,CLOSE*1B -> responder $ACK,PUERTA,CLOSE*18
-            //  Cualquier otro CMD debe responder ERR,CMD.
-            campos[0] == "CMD" && campos.size == 3 ->
-                cola.add(Protocolo.armar("ACK", campos[1], campos[2]))
-
-            // TODO PARTE 3: responder la lectura de tarjeta:
-            //   $GET,TAG*28 -> $DAT,TAG,<codigo>*CC  (usar tarjetasDePrueba.random())
-            campos[0] == "GET" && campos.size == 2 && campos[1] == "TAG" ->
-                cola.add(Protocolo.armar("ERR", "CMD"))   // <- reemplazar
-
-            else -> cola.add(Protocolo.armar("ERR", "CMD"))
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MyApplicationTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppBodega()
+                }
+            }
         }
     }
-
-    override fun recibir(): String? = cola.removeFirstOrNull()
-
-    override fun cerrar() {
-        conectado = false
-        cola.clear()
-    }
-
-    // TODO PARTE 3 (opcional, ayuda a la demo del indicador 13):
-    //  una forma de que el simulador devuelva a veces un mensaje con checksum
-    //  malo, por ejemplo "$DAT,TAG,A1B2C3D4*00", para mostrar que la app lo descarta.
 }
 
-// TODO PARTE 3 (opcional): class BluetoothConexion : Conexion { ... }
-//  Solo si hay hardware real. La entrega se evalúa con el simulador.
+@Composable
+fun AppBodega() {
+    val context = LocalContext.current
+    var pantalla by remember { mutableStateOf("login") }
+
+    val conexion: Conexion = remember { SimuladorConexion() }
+    val weatherViewModel = remember { WeatherViewModel() }
+
+    val eventosBitacora = remember(pantalla) {
+        Bitacora.leer(context)
+    }
+    val accesosHoyCount = remember(eventosBitacora) {
+        val hoy = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).format(Date())
+        eventosBitacora.count { evento ->
+            evento.contains("ACCESO OK") && evento.contains(hoy)
+        }.toString()
+    }
+
+    val usuarios = remember {
+        mutableStateListOf<UsuarioAutorizado>().apply { addAll(AlmacenUsuarios.cargar(context)) }
+    }
+    var siguienteId by remember { mutableStateOf((usuarios.maxOfOrNull { it.id } ?: 0) + 1) }
+    var editando by remember { mutableStateOf<UsuarioAutorizado?>(null) }
+
+    when (pantalla) {
+        "login" -> PantallaLogin(
+            onLoginOk = { pantalla = "dashboard" }
+        )
+        "dashboard" -> WarehouseDashboardScreen(
+            weatherViewModel = weatherViewModel,
+            accesosHoy = accesosHoyCount,
+            usuariosActivos = usuarios.size.toString(),
+            onNavigateToPanel = { pantalla = "panel" },
+            onNavigateToBitacora = { pantalla = "bitacora" },
+            onNavigateToUsuarios = { pantalla = "usuarios" },
+            onNavigateToLogin = {
+                conexion.cerrar()
+                pantalla = "login"
+            }
+        )
+        "panel" -> PantallaPanel(
+            conexion = conexion,
+            weatherViewModel = weatherViewModel,
+            usuarios = usuarios,
+            onUsuarios = { pantalla = "usuarios" },
+            onBitacora = { pantalla = "bitacora" },
+            onSalir = {
+                conexion.cerrar()
+                pantalla = "login"
+            }
+        )
+        "usuarios" -> PantallaListaUsuarios(
+            usuarios = usuarios,
+            onNuevo = { editando = null; pantalla = "form" },
+            onEditar = { editando = it; pantalla = "form" },
+            onEliminar = {
+                usuarios.remove(it)
+                AlmacenUsuarios.guardar(context, usuarios)
+                Bitacora.registrar(context, "USUARIO ELIMINADO | ${it.nombre}")
+            },
+            onVolver = { pantalla = "dashboard" }
+        )
+        "form" -> PantallaFormularioUsuario(
+            usuario = editando,
+            tagsUsados = usuarios.filter { it.id != editando?.id }.map { it.tagHash },
+            onGuardar = { nombre, rol, codigoTarjeta ->
+                val actual = editando
+                if (actual == null) {
+                    usuarios.add(
+                        UsuarioAutorizado(siguienteId, nombre, rol, ControlAcceso.hashTag(codigoTarjeta))
+                    )
+                    siguienteId++
+                    Bitacora.registrar(context, "USUARIO CREADO | $nombre")
+                } else {
+                    val nuevoHash =
+                        if (codigoTarjeta.isBlank()) actual.tagHash else ControlAcceso.hashTag(codigoTarjeta)
+                    val i = usuarios.indexOfFirst { it.id == actual.id }
+                    usuarios[i] = actual.copy(nombre = nombre, rol = rol, tagHash = nuevoHash)
+                    Bitacora.registrar(context, "USUARIO EDITADO | $nombre")
+                }
+                AlmacenUsuarios.guardar(context, usuarios)
+                pantalla = "usuarios"
+            },
+            onCancelar = { pantalla = "usuarios" }
+        )
+        "bitacora" -> PantallaBitacora(
+            onVolver = { pantalla = "dashboard" }
+        )
+    }
+}
